@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sound Guardian</title>
+<meta name="claude:search" content="เว็บแอปภาษาไทยช่วยคนหูหนวกหรือหูตึงรับรู้เสียงรอบตัว เลือกแหล่งเสียงเพื่อดูเวลาฟังที่ปลอดภัย เช็กหูซ้ายขวา เตือนด้วยภาพเมื่อเสียงดังเกินไป Safe listening guide and simple hearing check, no microphone.">
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f8;--fg:#10243a;--panel:#fff;--ok:#087f6d;--warn:#a85d00;--bad:#c4213a;--c:var(--ok);box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1b2a;--fg:#eef5fc;--panel:#172b40;--ok:#45d6bd;--warn:#ffc14d;--bad:#ff6b7d}}
+:root[data-theme=dark]{--bg:#0d1b2a;--fg:#eef5fc;--panel:#172b40;--ok:#45d6bd;--warn:#ffc14d;--bad:#ff6b7d}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 Anuphan,sans-serif}
+main{max-width:600px;margin:auto;padding:20px;display:grid;gap:16px}
+h1,h2,p{margin:0}h2{font-size:1.1rem}
+#now{border:6px solid var(--c);border-radius:24px;background:var(--panel);padding:20px;text-align:center}
+#db{font-size:6rem;font-weight:700;line-height:1.1;color:var(--c);font-variant-numeric:tabular-nums}
+#msg{font-size:1.5rem;font-weight:700}
+canvas{width:100%;height:90px;display:block;background:var(--panel);border-radius:12px}
+button{font:600 1rem Anuphan,sans-serif;padding:12px;border-radius:12px;border:2px solid var(--fg);background:none;color:var(--fg);cursor:pointer}
+#start{background:var(--fg);color:var(--bg)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input{width:100%}meter{width:100%;height:20px}
+li span{opacity:.7;margin-right:8px}ul{padding-left:20px;margin:0}
+.flash{animation:f 1s steps(2,end) 3}
+@keyframes f{50%{background:var(--c)}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none;outline:10px solid var(--c)}}
+</style>
+</head>
+<body>
+<main>
+<h1>Sound Guardian</h1>
+<section id="now" aria-live="polite">
+<div id="db">60</div>
+<div>เดซิเบล (ค่าตัวอย่างโดยประมาณ)</div>
+<p id="msg"></p>
+</section>
+<label>เลือกเสียงที่เจอ
+<select id="src" style="width:100%;padding:12px;font:inherit">
+<option value="60">คุยกันปกติ</option>
+<option value="85">ถนนรถติด</option>
+<option value="95">หูฟังเปิดดังมาก</option>
+<option value="100">คอนเสิร์ตหรือผับ</option>
+<option value="110">ใกล้ลำโพงขนาดใหญ่</option>
+</select></label>
+<section>
+<h2>เช็กหูแบบง่าย (ใส่หูฟัง)</h2>
+<p id="q" aria-live="polite">กดเล่นเสียง แล้วตอบว่าได้ยินข้างไหน มี 6 ข้อ</p>
+<button id="play">เล่นเสียง</button>
+<div class="row"><button data-a="0">ข้างซ้าย</button><button data-a="1">ข้างขวา</button></div>
+<button data-a="-1">ไม่ได้ยิน</button>
+</section>
+<p><small>ต้นแบบเพื่อการศึกษา ไม่ได้วัดเสียงจริง และไม่ใช่การตรวจทางการแพทย์ ระยะเวลาอ้างอิงเกณฑ์ NIOSH (85 dBA นาน 8 ชั่วโมง)</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function update(){
+  const db=+$('src').value,min=480/Math.pow(2,(db-85)/3);
+  const level=db>85?'bad':db>=85?'warn':'ok';
+  document.documentElement.style.setProperty('--c',`var(--${level})`);
+  $('db').textContent=db;
+  const time=min>=60?`${+(min/60).toFixed(1)} ชั่วโมง`:`${Math.max(1,Math.floor(min))} นาที`;
+  $('msg').textContent=db<80?'✓ ระดับปกติ':`${level==='bad'?'⚠ อันตราย':'! ระวัง'} ไม่ควรเกิน ${time} ต่อวัน`;
+  $('now').classList.remove('flash');void $('now').offsetWidth;
+  if(level==='bad')$('now').classList.add('flash');
+}
+$('src').onchange=update;update();
+const Q=[[500,0],[1000,1],[2000,0],[4000,1],[1000,0],[500,1]].sort(()=>Math.random()-.5);
+let n=0,score=0,played=false,ac;
+$('play').onclick=()=>{
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+  const [f,side]=Q[n],o=ac.createOscillator(),g=ac.createGain(),m=ac.createChannelMerger(2),t=ac.currentTime;
+  o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.08,t+.05);g.gain.linearRampToValueAtTime(0,t+1.2);
+  o.connect(g);g.connect(m,0,side);m.connect(ac.destination);o.start();o.stop(t+1.25);
+  played=true;$('q').textContent=`ข้อ ${n+1}/6 ได้ยินข้างไหน`;
+};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
+  if(!played){$('q').textContent='กดเล่นเสียงก่อน';return}
+  if(+b.dataset.a===Q[n][1])score++;
+  played=false;n++;
+  if(n<6){$('q').textContent=`บันทึกแล้ว กดเล่นเสียงข้อ ${n+1}`;return}
+  $('q').textContent=`ตอบถูก ${score}/6 `+(score===6?'ไม่พบปัญหาจากแบบเช็กง่าย ๆ นี้ แต่ไม่ได้ยืนยันว่าการได้ยินปกติ':'ลองตรวจหูฟังแล้วทำซ้ำ ถ้ายังพลาดควรพบผู้เชี่ยวชาญ');
+  n=0;score=0;Q.sort(()=>Math.random()-.5);
+});
+</script>
+</body>
+</html>
